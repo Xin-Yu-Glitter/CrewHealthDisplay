@@ -277,19 +277,25 @@ namespace CrewHealthDisplayMod
                 CrewHealthRemovedCrewMemory.GetDrawableSnapshots(removedCrewRows, CrewHealthDisplaySettings.HideAICrew);
             }
 
-            float scale = CrewHealthDisplaySettings.DisplayScale;
+            float scale = GetLayoutScale();
+            int textHeight = GetTextHeight();
             int panelWidth = ScaleInt(PanelWidth, scale);
             int margin = ScaleInt(Margin, scale);
             int padding = ScaleInt(Padding, scale);
-            int headerHeight = ScaleInt(HeaderHeight, scale);
-            int rowHeight = ScaleInt(RowHeight, scale);
-            int barHeight = Math.Max(4, ScaleInt(BarHeight, scale));
-            int settingsButtonWidth = ScaleInt(38, scale);
-            int settingsButtonHeight = ScaleInt(17, scale);
+            int headerHeight = Math.Max(ScaleInt(HeaderHeight, scale), textHeight + ScaleInt(4, scale));
+            int barHeight = Math.Max(3, ScaleInt(BarHeight, scale));
+            int barOffsetY = Math.Max(ScaleInt(17, scale), textHeight + ScaleInt(2, scale));
+            int rowHeight = Math.Max(ScaleInt(RowHeight, scale), barOffsetY + barHeight + ScaleInt(1, scale));
+
+            Vector2 settingsLabelSize = MeasureText("SET");
+            int settingsButtonWidth = (int)Math.Ceiling(settingsLabelSize.X) + ScaleInt(10, scale);
+            int settingsButtonHeight = Math.Max(ScaleInt(17, scale), (int)Math.Ceiling(settingsLabelSize.Y) + ScaleInt(4, scale));
 
             int crewCandidateCount = CountCrewCandidates(isEditorMode);
             int rowCount = CountDrawableCharacters(isEditorMode) + removedCrewRows.Count;
-            int visibleRows = Math.Min(rowCount, MaxRows);
+            int availableHeight = GameMain.GraphicsHeight - margin * 2 - padding * 2 - headerHeight;
+            int maxVisibleRows = Math.Max(1, availableHeight / Math.Max(1, rowHeight));
+            int visibleRows = Math.Min(rowCount, Math.Min(MaxRows, maxVisibleRows));
             int panelHeight = padding * 2 + headerHeight + Math.Max(visibleRows, 1) * rowHeight;
             Point panelPos = GetPanelPosition(panelWidth, panelHeight, margin);
             Rectangle panelRect = new Rectangle(panelPos.X, panelPos.Y, panelWidth, panelHeight);
@@ -297,41 +303,41 @@ namespace CrewHealthDisplayMod
             GUI.DrawRectangle(spriteBatch, panelRect, Color.Black * 0.68f, isFilled: true);
             GUI.DrawRectangle(spriteBatch, panelRect, Color.White * 0.35f, isFilled: false, thickness: 1.0f);
 
-            Vector2 headerPos = new Vector2(panelRect.X + padding, panelRect.Y + padding - scale);
-            GUI.DrawString(spriteBatch, headerPos, isEditorMode ? "Editor Health" : "Crew Health", Color.White, Color.Black * 0.45f, Math.Max(1, ScaleInt(1, scale)), GetFont(scale), ForceUpperCase.No);
+            Vector2 headerPos = new Vector2(panelRect.X + padding, panelRect.Y + padding);
+            GUI.DrawString(spriteBatch, headerPos, isEditorMode ? "Editor Health" : "Crew Health", Color.White, Color.Black * 0.45f, Math.Max(1, ScaleInt(1, scale)), GetFont(), ForceUpperCase.No);
 
             Rectangle settingsButtonRect = new Rectangle(
                 panelRect.Right - padding - settingsButtonWidth,
-                panelRect.Y + Math.Max(2, padding / 2),
+                panelRect.Y + padding,
                 settingsButtonWidth,
                 settingsButtonHeight);
             bool mouseOnSettings = settingsButtonRect.Contains(PlayerInput.MousePosition);
             GUI.DrawRectangle(spriteBatch, settingsButtonRect, (mouseOnSettings ? new Color(65, 105, 125) : new Color(32, 48, 56)) * 0.92f, isFilled: true);
             GUI.DrawRectangle(spriteBatch, settingsButtonRect, Color.White * (mouseOnSettings ? 0.75f : 0.35f), isFilled: false);
-            DrawCenteredString(spriteBatch, settingsButtonRect, "SET", Color.White, scale);
+            DrawCenteredString(spriteBatch, settingsButtonRect, "SET", Color.White);
             CrewHealthSettingsWindow.Update(settingsButtonRect);
 
             if (rowCount <= 0)
             {
                 string emptyText = isEditorMode ? $"No drawable characters ({crewCandidateCount} characters)" : $"No visible crew ({crewCandidateCount} crew)";
-                GUI.DrawString(spriteBatch, new Vector2(panelRect.X + padding, panelRect.Y + padding + headerHeight), emptyText, Color.LightGray, null, 0, GetFont(scale), ForceUpperCase.No);
+                GUI.DrawString(spriteBatch, new Vector2(panelRect.X + padding, panelRect.Y + padding + headerHeight), emptyText, Color.LightGray, null, 0, GetFont(), ForceUpperCase.No);
                 return;
             }
 
             int drawn = 0;
-            for (int i = 0; i < Character.CharacterList.Count && drawn < MaxRows; i++)
+            for (int i = 0; i < Character.CharacterList.Count && drawn < visibleRows; i++)
             {
                 Character target = Character.CharacterList[i];
                 if (!ShouldDrawCharacter(target, isEditorMode)) { continue; }
 
                 int rowY = panelRect.Y + padding + headerHeight + drawn * rowHeight;
-                DrawCharacterRow(spriteBatch, target, panelRect.X + padding, rowY, panelWidth - padding * 2, rowHeight, barHeight, scale);
+                DrawCharacterRow(spriteBatch, target, panelRect.X + padding, rowY, panelWidth - padding * 2, rowHeight, barHeight, barOffsetY, scale);
                 drawn++;
             }
-            for (int i = 0; i < removedCrewRows.Count && drawn < MaxRows; i++)
+            for (int i = 0; i < removedCrewRows.Count && drawn < visibleRows; i++)
             {
                 int rowY = panelRect.Y + padding + headerHeight + drawn * rowHeight;
-                DrawSnapshotRow(spriteBatch, removedCrewRows[i], panelRect.X + padding, rowY, panelWidth - padding * 2, rowHeight, barHeight, scale);
+                DrawSnapshotRow(spriteBatch, removedCrewRows[i], panelRect.X + padding, rowY, panelWidth - padding * 2, rowHeight, barHeight, barOffsetY, scale);
                 drawn++;
             }
         }
@@ -349,11 +355,11 @@ namespace CrewHealthDisplayMod
             return new Point(ClampInt(x, minX, maxX), ClampInt(y, minY, maxY));
         }
 
-        private static void DrawCenteredString(SpriteBatch spriteBatch, Rectangle rect, string text, Color color, float scale)
+        private static void DrawCenteredString(SpriteBatch spriteBatch, Rectangle rect, string text, Color color)
         {
-            Vector2 size = MeasureText(text, scale);
+            Vector2 size = MeasureText(text);
             Vector2 pos = new Vector2(rect.Center.X - size.X / 2.0f, rect.Center.Y - size.Y / 2.0f);
-            GUI.DrawString(spriteBatch, pos, text, color, null, 0, GetFont(scale), ForceUpperCase.No);
+            GUI.DrawString(spriteBatch, pos, text, color, null, 0, GetFont(), ForceUpperCase.No);
         }
 
         private static int ScaleInt(int value, float scale)
@@ -394,7 +400,7 @@ namespace CrewHealthDisplayMod
                 CrewHealthDisplaySettings.HideHealthyThresholdPercent);
         }
 
-        private static void DrawCharacterRow(SpriteBatch spriteBatch, Character target, int x, int y, int width, int rowHeight, int barHeight, float scale)
+        private static void DrawCharacterRow(SpriteBatch spriteBatch, Character target, int x, int y, int width, int rowHeight, int barHeight, int barOffsetY, float scale)
         {
             bool isAwaitingInitialSync = CrewHealthCharacterFilter.IsAwaitingInitialSync(target);
             bool isDistant = CrewHealthCharacterFilter.IsDistantCrewMember(target);
@@ -406,8 +412,11 @@ namespace CrewHealthDisplayMod
             float downedRatio = MathHelper.Clamp((rawHealth - minVitality) / -minVitality, 0.0f, 1.0f);
             bool isDowned = !target.IsDead && !isDistant && !isAwaitingInitialSync && rawHealth <= 0.0f;
 
+            string healthText = target.IsDead ? "DEAD" : isAwaitingInitialSync ? "LOADING" : isDistant ? "DISTANT" : isDowned ? $"DOWN {Math.Ceiling(downedRatio * 100.0f):0}%" : $"{Math.Ceiling(health):0}/{Math.Ceiling(maxHealth):0}";
+            Vector2 healthTextSize = MeasureText(healthText);
+            int healthReserve = (int)Math.Ceiling(healthTextSize.X) + ScaleInt(8, scale);
             string name = CrewHealthCharacterText.GetDisplayName(target);
-            name = TruncateToWidth(name, width - ScaleInt(92, scale), scale);
+            name = TruncateToWidth(name, Math.Max(ScaleInt(24, scale), width - healthReserve));
 
             Color healthColor = isAwaitingInitialSync ? new Color(175, 175, 150) : isDistant ? new Color(115, 170, 210) : GetHealthColor(healthRatio, target.IsDead);
             Color textColor = target == Character.Controlled ? Color.Cyan : Color.White;
@@ -445,10 +454,8 @@ namespace CrewHealthDisplayMod
                 GUI.DrawRectangle(spriteBatch, new Rectangle(x - ScaleInt(4, scale), y - 1, width + ScaleInt(8, scale), rowHeight - 1), new Color(80, 24, 18) * 0.55f, isFilled: true);
             }
 
-            GUI.DrawString(spriteBatch, new Vector2(x, y), name, textColor, null, 0, GetFont(scale), ForceUpperCase.No);
+            GUI.DrawString(spriteBatch, new Vector2(x, y), name, textColor, null, 0, GetFont(), ForceUpperCase.No);
 
-            string healthText = target.IsDead ? "DEAD" : isAwaitingInitialSync ? "LOADING" : isDistant ? "DISTANT" : isDowned ? $"DOWN {Math.Ceiling(downedRatio * 100.0f):0}%" : $"{Math.Ceiling(health):0}/{Math.Ceiling(maxHealth):0}";
-            Vector2 healthTextSize = MeasureText(healthText, scale);
             Vector2 healthTextPos = new Vector2(x + width - healthTextSize.X, y);
             if (target.IsDead || isDistant || isAwaitingInitialSync)
             {
@@ -456,17 +463,17 @@ namespace CrewHealthDisplayMod
                     (int)healthTextPos.X - ScaleInt(4, scale),
                     y,
                     (int)healthTextSize.X + ScaleInt(8, scale),
-                    ScaleInt(16, scale));
+                    Math.Max(ScaleInt(16, scale), GetTextHeight() + ScaleInt(2, scale)));
                 Color tagColor = target.IsDead ? new Color(190, 20, 20) : isAwaitingInitialSync ? new Color(118, 108, 62) : new Color(35, 92, 126);
                 GUI.DrawRectangle(spriteBatch, deadTagRect, tagColor, isFilled: true);
                 GUI.DrawRectangle(spriteBatch, deadTagRect, Color.White * 0.45f, isFilled: false);
             }
-            GUI.DrawString(spriteBatch, healthTextPos, healthText, target.IsDead || isDistant || isAwaitingInitialSync ? Color.White : isDowned ? new Color(255, 82, 82) : healthColor, null, 0, GetFont(scale), ForceUpperCase.No);
+            GUI.DrawString(spriteBatch, healthTextPos, healthText, target.IsDead || isDistant || isAwaitingInitialSync ? Color.White : isDowned ? new Color(255, 82, 82) : healthColor, null, 0, GetFont(), ForceUpperCase.No);
 
-            Rectangle barBack = new Rectangle(x, y + ScaleInt(17, scale), width, barHeight);
+            Rectangle barBack = new Rectangle(x, y + barOffsetY, width, barHeight);
             float fillRatio = isAwaitingInitialSync ? 0.0f : isDowned ? downedRatio : healthRatio;
             Color fillColor = isDowned ? new Color(230, 45, 45) : healthColor;
-            Rectangle barFill = new Rectangle(barBack.X + 1, barBack.Y + 1, (int)((barBack.Width - 2) * fillRatio), barBack.Height - 2);
+            Rectangle barFill = new Rectangle(barBack.X + 1, barBack.Y + 1, (int)((barBack.Width - 2) * fillRatio), Math.Max(1, barBack.Height - 2));
 
             GUI.DrawRectangle(spriteBatch, barBack, Color.Black * 0.75f, isFilled: true);
             if (barFill.Width > 0)
@@ -476,37 +483,52 @@ namespace CrewHealthDisplayMod
             GUI.DrawRectangle(spriteBatch, barBack, (target.IsDead || isDowned ? Color.Red : isAwaitingInitialSync ? new Color(175, 175, 150) : isDistant ? new Color(115, 170, 210) : Color.White) * 0.35f, isFilled: false);
         }
 
-        private static void DrawSnapshotRow(SpriteBatch spriteBatch, CrewHealthRemovedCrewMemory.RemovedCrewSnapshot snapshot, int x, int y, int width, int rowHeight, int barHeight, float scale)
+        private static void DrawSnapshotRow(SpriteBatch spriteBatch, CrewHealthRemovedCrewMemory.RemovedCrewSnapshot snapshot, int x, int y, int width, int rowHeight, int barHeight, int barOffsetY, float scale)
         {
-            string name = TruncateToWidth(snapshot.Name, width - ScaleInt(92, scale), scale);
-            GUI.DrawRectangle(spriteBatch, new Rectangle(x - ScaleInt(4, scale), y - 1, width + ScaleInt(8, scale), rowHeight - 1), new Color(95, 10, 10) * 0.82f, isFilled: true);
-            GUI.DrawString(spriteBatch, new Vector2(x, y), name, Color.White, null, 0, GetFont(scale), ForceUpperCase.No);
-
             const string healthText = "DEAD";
-            Vector2 healthTextSize = MeasureText(healthText, scale);
+            Vector2 healthTextSize = MeasureText(healthText);
+            int healthReserve = (int)Math.Ceiling(healthTextSize.X) + ScaleInt(8, scale);
+            string name = TruncateToWidth(snapshot.Name, Math.Max(ScaleInt(24, scale), width - healthReserve));
+            GUI.DrawRectangle(spriteBatch, new Rectangle(x - ScaleInt(4, scale), y - 1, width + ScaleInt(8, scale), rowHeight - 1), new Color(95, 10, 10) * 0.82f, isFilled: true);
+            GUI.DrawString(spriteBatch, new Vector2(x, y), name, Color.White, null, 0, GetFont(), ForceUpperCase.No);
+
             Vector2 healthTextPos = new Vector2(x + width - healthTextSize.X, y);
             Rectangle deadTagRect = new Rectangle(
                 (int)healthTextPos.X - ScaleInt(4, scale),
                 y,
                 (int)healthTextSize.X + ScaleInt(8, scale),
-                ScaleInt(16, scale));
+                Math.Max(ScaleInt(16, scale), GetTextHeight() + ScaleInt(2, scale)));
             GUI.DrawRectangle(spriteBatch, deadTagRect, new Color(190, 20, 20), isFilled: true);
             GUI.DrawRectangle(spriteBatch, deadTagRect, Color.White * 0.45f, isFilled: false);
-            GUI.DrawString(spriteBatch, healthTextPos, healthText, Color.White, null, 0, GetFont(scale), ForceUpperCase.No);
+            GUI.DrawString(spriteBatch, healthTextPos, healthText, Color.White, null, 0, GetFont(), ForceUpperCase.No);
 
-            Rectangle barBack = new Rectangle(x, y + ScaleInt(17, scale), width, barHeight);
+            Rectangle barBack = new Rectangle(x, y + barOffsetY, width, barHeight);
             GUI.DrawRectangle(spriteBatch, barBack, Color.Black * 0.75f, isFilled: true);
             GUI.DrawRectangle(spriteBatch, barBack, Color.Red * 0.35f, isFilled: false);
         }
 
-        private static Vector2 MeasureText(string text, float scale)
+        private static Vector2 MeasureText(string text)
         {
-            return GetFont(scale).MeasureString(text);
+            return GetFont().MeasureString(text);
         }
 
-        private static GUIFont GetFont(float scale)
+        // 面板缩放：模组设置 × 分辨率倍率，与引擎字体的分辨率缩放保持一致
+        private static float GetLayoutScale()
         {
-            return scale >= 1.15f ? GUIStyle.Font : GUIStyle.SmallFont;
+            float resolutionScale = (GameMain.GraphicsWidth / 1920f + GameMain.GraphicsHeight / 1080f) / 2f;
+            return CrewHealthDisplaySettings.DisplayScale * Math.Max(0.85f, resolutionScale);
+        }
+
+        // 当前字体的字号，用于推导行距、标题区与血条偏移
+        private static int GetTextHeight()
+        {
+            return Math.Max(8, (int)GetFont().Size);
+        }
+
+        // 依据模组缩放设置选择字号，避免分辨率变化导致字体风格跳变
+        private static GUIFont GetFont()
+        {
+            return CrewHealthDisplaySettings.DisplayScale >= 1.15f ? GUIStyle.Font : GUIStyle.SmallFont;
         }
 
         private static Color GetHealthColor(float ratio, bool isDead)
@@ -517,16 +539,16 @@ namespace CrewHealthDisplayMod
             return new Color(95, 210, 126);
         }
 
-        private static string TruncateToWidth(string text, int maxWidth, float scale)
+        private static string TruncateToWidth(string text, int maxWidth)
         {
             if (string.IsNullOrEmpty(text)) { return string.Empty; }
-            if (MeasureText(text, scale).X <= maxWidth) { return text; }
+            if (MeasureText(text).X <= maxWidth) { return text; }
 
             const string suffix = "...";
             for (int length = text.Length - 1; length > 0; length--)
             {
                 string candidate = text.Substring(0, length) + suffix;
-                if (MeasureText(candidate, scale).X <= maxWidth)
+                if (MeasureText(candidate).X <= maxWidth)
                 {
                     return candidate;
                 }
