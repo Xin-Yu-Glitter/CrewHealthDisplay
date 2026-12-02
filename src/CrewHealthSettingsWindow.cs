@@ -86,14 +86,18 @@ namespace CrewHealthDisplayMod
             buttonContainer.AddToGUIUpdateList(order: 1);
         }
 
+        internal static bool TryCloseSettingsWindow()
+        {
+            if (settingsBox == null || settingsBox.Closed) { return false; }
+
+            settingsBox.Close();
+            ClearSettingsReferences();
+            return true;
+        }
+
         private static void ToggleSettingsWindow()
         {
-            if (settingsBox != null && !settingsBox.Closed)
-            {
-                settingsBox.Close();
-                settingsBox = null;
-                return;
-            }
+            if (TryCloseSettingsWindow()) { return; }
 
             settingsBox = new GUIMessageBox("Crew Health Display", string.Empty,
                 Array.Empty<LocalizedString>(),
@@ -382,12 +386,7 @@ namespace CrewHealthDisplayMod
 
             new GUIButton(new RectTransform(new Vector2(0.475f, 0.88f), buttonRow.RectTransform), "Close", style: "GUIButtonSmall")
             {
-                OnClicked = (_, _) =>
-                {
-                    settingsBox?.Close();
-                    settingsBox = null;
-                    return true;
-                }
+                OnClicked = (_, _) => TryCloseSettingsWindow()
             };
         }
 

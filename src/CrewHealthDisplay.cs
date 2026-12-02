@@ -18,6 +18,8 @@ namespace CrewHealthDisplayMod
         {
             console = PluginServiceProvider.GetService<IDebugConsole>();
             harmony = PluginServiceProvider.GetService<IHarmonyProvider>().GetHarmony();
+            PluginServiceProvider.GetService<ISimpleHookService>()
+                .RegisterHook<PluginHandleEscapeKeyDelegate>(CrewHealthSettingsWindow.TryCloseSettingsWindow);
         }
 
         internal static void Log(string message) => console?.NewMessage(message);
