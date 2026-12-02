@@ -11,6 +11,7 @@ namespace CrewHealthDisplayMod
         private static GUIMessageBox settingsBox;
         private static GUITextBlock scaleValueText;
         private static GUINumberInput scaleInput;
+        private static GUINumberInput opacityInput;
         private static GUINumberInput positionXInput;
         private static GUINumberInput positionYInput;
         private static GUINumberInput hideHealthyThresholdInput;
@@ -165,6 +166,33 @@ namespace CrewHealthDisplayMod
                 CanBeFocused = false
             };
             BindImmediateApply(scaleInput);
+
+            var opacityRow = new GUILayoutGroup(new RectTransform(new Vector2(1.0f, 0.085f), root.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.025f
+            };
+
+            new GUITextBlock(new RectTransform(new Vector2(0.43f, 1.0f), opacityRow.RectTransform),
+                $"Opacity ({CrewHealthDisplaySettings.MinOpacity:0.00}-{CrewHealthDisplaySettings.MaxOpacity:0.00})", textAlignment: Alignment.CenterLeft)
+            {
+                CanBeFocused = false
+            };
+
+            opacityInput = new GUINumberInput(
+                new RectTransform(new Vector2(0.34f, 0.90f), opacityRow.RectTransform),
+                NumberType.Float,
+                buttonVisibility: GUINumberInput.ButtonVisibility.ForceVisible)
+            {
+                Font = GUIStyle.SmallFont,
+                MinValueFloat = CrewHealthDisplaySettings.MinOpacity,
+                MaxValueFloat = CrewHealthDisplaySettings.MaxOpacity,
+                ValueStep = CrewHealthDisplaySettings.OpacityStep,
+                DecimalsToDisplay = 2,
+                FloatValue = CrewHealthDisplaySettings.Opacity,
+                ToolTip = "Opacity of the panel background, text and health bars"
+            };
+            BindImmediateApply(opacityInput);
 
             new GUITextBlock(new RectTransform(new Vector2(1.0f, 0.06f), root.RectTransform),
                 "POSITION", font: GUIStyle.SmallFont, textAlignment: Alignment.CenterLeft)
@@ -331,7 +359,7 @@ namespace CrewHealthDisplayMod
             };
             BindImmediateApply(hideHealthyThresholdInput);
 
-            new GUIFrame(new RectTransform(new Vector2(1.0f, 0.03f), root.RectTransform), style: null)
+            new GUIFrame(new RectTransform(new Vector2(1.0f, 0.02f), root.RectTransform), style: null)
             {
                 CanBeFocused = false
             };
@@ -368,6 +396,7 @@ namespace CrewHealthDisplayMod
             if (refreshing) { return; }
             CrewHealthDisplaySettings.Apply(
                 scaleInput?.FloatValue ?? CrewHealthDisplaySettings.DisplayScale,
+                opacityInput?.FloatValue ?? CrewHealthDisplaySettings.Opacity,
                 positionXInput?.FloatValue ?? CrewHealthDisplaySettings.PositionX,
                 positionYInput?.FloatValue ?? CrewHealthDisplaySettings.PositionY,
                 hideAICrewTickBox?.Selected ?? CrewHealthDisplaySettings.HideAICrew,
@@ -391,6 +420,10 @@ namespace CrewHealthDisplayMod
                 if (scaleInput != null)
                 {
                     scaleInput.FloatValue = CrewHealthDisplaySettings.DisplayScale;
+                }
+                if (opacityInput != null)
+                {
+                    opacityInput.FloatValue = CrewHealthDisplaySettings.Opacity;
                 }
                 if (positionXInput != null)
                 {
@@ -491,6 +524,7 @@ namespace CrewHealthDisplayMod
             settingsBox = null;
             scaleValueText = null;
             scaleInput = null;
+            opacityInput = null;
             positionXInput = null;
             positionYInput = null;
             hideHealthyThresholdInput = null;
